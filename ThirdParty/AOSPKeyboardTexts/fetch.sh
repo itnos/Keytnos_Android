@@ -1,7 +1,7 @@
 #!/bin/bash
 # Скачивает KeyboardTextsTable.java из AOSP LatinIME (Apache License 2.0, NOTICE) - таблицу «дополнительных букв»
 # по языкам (morekeys_a: à,á,â...; morekeys_cyrillic_ie: ё и т.д.), которые клавиатура Android показывает
-# по долгому нажатию. Из неё tools/build_alternates.py делает app/src/main/java/net/sit30/keyboard/layout/KeyAlternates.kt.
+# по долгому нажатию. Из неё tools/build_alternates.py делает app/src/main/java/net/sit30/keytnos/layout/KeyAlternates.kt.
 # Коммит тот же, что у словарей (ThirdParty/AOSPDictionary/fetch.sh).
 set -euo pipefail
 COMMIT=127336e9f29d69607eab55982324b210279ae8c5

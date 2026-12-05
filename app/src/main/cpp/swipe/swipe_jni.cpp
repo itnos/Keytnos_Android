@@ -1,4 +1,4 @@
-// Мост JNI движка свайпа: функции объекта net.sit30.keyboard.engine.NativeSwipe (NativeSwipe.kt).
+// Мост JNI движка свайпа: функции объекта net.sit30.keytnos.engine.NativeSwipe (NativeSwipe.kt).
 // Движок - kb::SwipeRecognizer, его адрес живёт в Kotlin как Long (handle). Все вызовы - с потока SwipeService.
 // Строки в обе стороны - через UTF-16 (GetStringChars / NewString), а не «modified UTF-8» JNI.
 // Слова для Kotlin - массив Object[4]: написания каждого слова через \u001F, оценки, частоты, свои слова.
@@ -172,7 +172,7 @@ kb::PersonalWordIn personalWord(JNIEnv* env, jstring key, jstring surface, jint 
 
 }  // namespace
 
-#define NATIVE(name) Java_net_sit30_keyboard_engine_NativeSwipe_##name
+#define NATIVE(name) Java_net_sit30_keytnos_engine_NativeSwipe_##name
 
 extern "C" {
 
@@ -299,7 +299,7 @@ JNIEXPORT void JNICALL NATIVE(lastTimings)(JNIEnv* env, jclass, jlong handle, jd
 
 #else  // без ExecuTorch: движок «не собран»
 
-extern "C" JNIEXPORT jboolean JNICALL Java_net_sit30_keyboard_engine_NativeSwipe_available(JNIEnv*, jclass) {
+extern "C" JNIEXPORT jboolean JNICALL Java_net_sit30_keytnos_engine_NativeSwipe_available(JNIEnv*, jclass) {
     return JNI_FALSE;
 }
 

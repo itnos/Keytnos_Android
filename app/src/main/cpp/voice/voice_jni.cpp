@@ -1,4 +1,4 @@
-// Мост JNI голосового ввода: tinyasr (C API, ThirdParty/TinyASR/include/tinyasr.h) для net.sit30.keyboard.voice.NativeVoice.
+// Мост JNI голосового ввода: tinyasr (C API, ThirdParty/TinyASR/include/tinyasr.h) для net.sit30.keytnos.voice.NativeVoice.
 // tinyasr не потокобезопасен: Kotlin зовёт всё с одного потока движка голоса (VoiceEngine), закреплённого за большими
 // ядрами. Ответы tinyasr - UTF-8 JSON; наружу они уходят байтами (строку делает Kotlin), чтобы не зависеть
 // от «модифицированного UTF-8» JNI. Без библиотеки (fetch.sh не запускали) мост отвечает «tinyasr не собран».
@@ -100,7 +100,7 @@ private:
 extern "C" {
 
 JNIEXPORT jboolean JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_available(JNIEnv *, jclass) {
+Java_net_sit30_keytnos_voice_NativeVoice_available(JNIEnv *, jclass) {
 #ifdef KEYTNOS_HAS_TINYASR
     return JNI_TRUE;
 #else
@@ -114,7 +114,7 @@ Java_net_sit30_keyboard_voice_NativeVoice_available(JNIEnv *, jclass) {
  * Ответ - сколько таких ядер (0 - ёмкость ядер неизвестна, поток не закреплён).
  */
 JNIEXPORT jint JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_pinToBigCores(JNIEnv *, jclass) {
+Java_net_sit30_keytnos_voice_NativeVoice_pinToBigCores(JNIEnv *, jclass) {
     std::vector<int> capacity;
     int largest = 0;
     for (int cpu = 0; cpu < CPU_SETSIZE; cpu++) {
@@ -144,7 +144,7 @@ Java_net_sit30_keyboard_voice_NativeVoice_pinToBigCores(JNIEnv *, jclass) {
 
 /** Загрузить модели из файлов (распознавание .tzf и silero_vad.onnx). Ответ - указатель; ошибка - исключение. */
 JNIEXPORT jlong JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_load(JNIEnv *env, jclass, jstring asrPath, jstring vadPath) {
+Java_net_sit30_keytnos_voice_NativeVoice_load(JNIEnv *env, jclass, jstring asrPath, jstring vadPath) {
 #ifdef KEYTNOS_HAS_TINYASR
     std::string error;
     MappedFile asr, vad;
@@ -168,7 +168,7 @@ Java_net_sit30_keyboard_voice_NativeVoice_load(JNIEnv *env, jclass, jstring asrP
 }
 
 JNIEXPORT void JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_setThreads(JNIEnv *, jclass, jlong models, jint threads) {
+Java_net_sit30_keytnos_voice_NativeVoice_setThreads(JNIEnv *, jclass, jlong models, jint threads) {
 #ifdef KEYTNOS_HAS_TINYASR
     tinyasr_set_threads(reinterpret_cast<tinyasr_models *>(models), static_cast<uint32_t>(threads > 0 ? threads : 1));
 #else
@@ -178,7 +178,7 @@ Java_net_sit30_keyboard_voice_NativeVoice_setThreads(JNIEnv *, jclass, jlong mod
 }
 
 JNIEXPORT void JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_free(JNIEnv *, jclass, jlong models) {
+Java_net_sit30_keytnos_voice_NativeVoice_free(JNIEnv *, jclass, jlong models) {
 #ifdef KEYTNOS_HAS_TINYASR
     tinyasr_free(reinterpret_cast<tinyasr_models *>(models));
 #else
@@ -188,7 +188,7 @@ Java_net_sit30_keyboard_voice_NativeVoice_free(JNIEnv *, jclass, jlong models) {
 
 /** Сеанс живого звука на одном языке («ru», «en»); beam 0 - по умолчанию (4). 0 - сеанс не создан. */
 JNIEXPORT jlong JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_sessionNew(JNIEnv *env, jclass, jlong models, jstring language, jint beam) {
+Java_net_sit30_keytnos_voice_NativeVoice_sessionNew(JNIEnv *env, jclass, jlong models, jstring language, jint beam) {
 #ifdef KEYTNOS_HAS_TINYASR
     std::string code = utf8(env, language);
     tinyasr_session *session = tinyasr_session_new(reinterpret_cast<tinyasr_models *>(models), code.c_str(), code.c_str(),
@@ -205,7 +205,7 @@ Java_net_sit30_keyboard_voice_NativeVoice_sessionNew(JNIEnv *env, jclass, jlong 
 
 /** Кусок звука 16 кГц, моно, -1..1. Ответ - JSON событий байтами или null. */
 JNIEXPORT jbyteArray JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_sessionPush(JNIEnv *env, jclass, jlong session, jfloatArray pcm, jint count) {
+Java_net_sit30_keytnos_voice_NativeVoice_sessionPush(JNIEnv *env, jclass, jlong session, jfloatArray pcm, jint count) {
 #ifdef KEYTNOS_HAS_TINYASR
     if (session == 0 || pcm == nullptr || count <= 0) return nullptr;
     thread_local std::vector<float> buffer;
@@ -223,7 +223,7 @@ Java_net_sit30_keyboard_voice_NativeVoice_sessionPush(JNIEnv *env, jclass, jlong
 
 /** Конец звука: tinyasr доразбирает остаток и отдаёт последние слова. */
 JNIEXPORT jbyteArray JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_sessionFinish(JNIEnv *env, jclass, jlong session) {
+Java_net_sit30_keytnos_voice_NativeVoice_sessionFinish(JNIEnv *env, jclass, jlong session) {
 #ifdef KEYTNOS_HAS_TINYASR
     if (session == 0) return nullptr;
     return bytes(env, tinyasr_session_finish(reinterpret_cast<tinyasr_session *>(session)));
@@ -235,7 +235,7 @@ Java_net_sit30_keyboard_voice_NativeVoice_sessionFinish(JNIEnv *env, jclass, jlo
 }
 
 JNIEXPORT void JNICALL
-Java_net_sit30_keyboard_voice_NativeVoice_sessionFree(JNIEnv *, jclass, jlong session) {
+Java_net_sit30_keytnos_voice_NativeVoice_sessionFree(JNIEnv *, jclass, jlong session) {
 #ifdef KEYTNOS_HAS_TINYASR
     tinyasr_session_free(reinterpret_cast<tinyasr_session *>(session));
 #else

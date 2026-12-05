@@ -32,12 +32,12 @@ val signingProps: Properties? = if (signingFile.isFile) {
 }
 
 android {
-    namespace = "net.sit30.keyboard"
+    namespace = "net.sit30.keytnos"
     compileSdk = 36
     ndkVersion = "29.0.13113456"
 
     defaultConfig {
-        // ID приложения - как у iOS (net.sit30.keytnos); пакет кода (namespace) остаётся net.sit30.keyboard
+        // ID приложения и пакет кода (namespace) - net.sit30.keytnos, как у iOS
         applicationId = "net.sit30.keytnos"
         minSdk = 26
         targetSdk = 36

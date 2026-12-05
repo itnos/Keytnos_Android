@@ -2,5 +2,5 @@
 <!-- Описание клавиатуры для системы. Подтипов (языков) нет: в выборе клавиатуры Keytnos - одна строка,
      а русский и английский переключаются внутри самой клавиатуры (глобус, свайп по пробелу), как на iPhone. -->
 <input-method xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="net.sit30.keyboard.app.MainActivity"
+    android:settingsActivity="net.sit30.keytnos.app.MainActivity"
     android:supportsSwitchingToNextInputMethod="true" />

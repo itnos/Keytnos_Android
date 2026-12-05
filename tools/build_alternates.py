@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Делает app/src/main/java/net/sit30/keyboard/layout/KeyAlternates.kt - буквы по долгому нажатию для раскладок
+"""Делает app/src/main/java/net/sit30/keytnos/layout/KeyAlternates.kt - буквы по долгому нажатию для раскладок
 клавиатуры - из таблицы AOSP LatinIME (ThirdParty/AOSPKeyboardTexts/KeyboardTextsTable.java, Apache 2.0).
 
 В таблице AOSP для каждого языка (TEXTS_ru, TEXTS_en, ...) строки вида
@@ -12,7 +12,7 @@
 - латиница (чужие надстрочные знаки): сначала основная, выбрана сразу, потом варианты - [g, ǵ].
 
 Запуск из папки Keytnos_Android:
-  python3 tools/build_alternates.py ThirdParty/AOSPKeyboardTexts/KeyboardTextsTable.java app/src/main/java/net/sit30/keyboard/layout/KeyAlternates.kt
+  python3 tools/build_alternates.py ThirdParty/AOSPKeyboardTexts/KeyboardTextsTable.java app/src/main/java/net/sit30/keytnos/layout/KeyAlternates.kt
 Работает на системном /usr/bin/python3 (3.9). Тот же разбор таблицы, что у iOS, только вывод на Kotlin.
 """
 
@@ -83,7 +83,7 @@ def main():
         "// Создан tools/build_alternates.py из AOSP LatinIME KeyboardTextsTable.java",
         "// (ThirdParty/AOSPKeyboardTexts, Apache License 2.0). Руками не править - перегенерировать.",
         "",
-        "package net.sit30.keyboard.layout",
+        "package net.sit30.keytnos.layout",
         "",
         "/** Буквы по долгому нажатию: варианты в порядке показа и какой выбран сразу. */",
         "data class KeyAlternatives(val options: List<String>, val selected: Int)",
