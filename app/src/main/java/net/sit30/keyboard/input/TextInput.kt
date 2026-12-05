@@ -199,7 +199,7 @@ class TextInput(private val editor: TextEditor) {
             clearSwipe()
             return
         }
-        val text = cased(option, current.capitalized, current.allCaps)
+        val text = if (keepsCase(option)) option else cased(option, current.capitalized, current.allCaps)
         editor.batch {
             editor.deleteBefore(current.text.length)
             editor.insert(text)
@@ -561,9 +561,15 @@ class TextInput(private val editor: TextEditor) {
             onSuggestionsChange?.invoke(emptyList())
             return
         }
-        val currentBase = word.options.firstOrNull { cased(it, word.capitalized, word.allCaps) == word.text }
-        val alternatives = word.options.filter { it != currentBase }.map { Suggestion(it) }
-        onSuggestionsChange?.invoke(listOf(alternatives.getOrNull(0), Suggestion(word.text, isCurrent = true), alternatives.getOrNull(1)))
+        // варианты в регистре слова свайпа: «За» в начале предложения - по бокам «Зав», «Зам», а не «зав», «зам»
+        val alternatives = ArrayList<String>()
+        for (option in word.options) {
+            val variant = if (keepsCase(option)) option else cased(option, word.capitalized, word.allCaps)
+            if (variant != word.text && variant !in alternatives) alternatives.add(variant)
+        }
+        onSuggestionsChange?.invoke(
+            listOf(alternatives.getOrNull(0)?.let { Suggestion(it) }, Suggestion(word.text, isCurrent = true), alternatives.getOrNull(1)?.let { Suggestion(it) }),
+        )
     }
 
     // endregion
