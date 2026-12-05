@@ -1,0 +1,22 @@
+.gradle/
+.gradle-*/
+/local.properties
+/build/
+/app/build/
+/app/build-*/
+/app/.cxx/
+/app/.cxx-*/
+.idea/
+*.iml
+.DS_Store
+.kotlin/
+captures/
+# Собранные сторонние библиотеки (делают скрипты в ThirdParty, в git не кладутся)
+/ThirdParty/ExecuTorch/lib/
+/ThirdParty/ExecuTorch/build/
+/ThirdParty/TinyASR/lib/
+# Ключи подписи и пароли - только вне репозитория (../Keytnos_secrets/), сюда не класть
+*.jks
+*.keystore
+*.p12
+keystore.properties

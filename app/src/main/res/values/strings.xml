@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Название одно на всех языках, как у iOS. Остальные тексты интерфейса пока прямо в коде. -->
+    <string name="app_name" translatable="false">Keytnos</string>
+</resources>
