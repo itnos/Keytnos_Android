@@ -178,10 +178,22 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
     }
 
     private fun applyBottomInset(insets: WindowInsets) {
-        // Окно клавиатуры лежит под системной полосой навигации (Android 15+): клавиши - выше неё.
-        // При жестах система рисует в окне клавиатуры свою полосу с кнопками «свернуть» и «сменить
-        // клавиатуру» (tappableElement, 48 dp) - клавиши встают над ней, как у Gboard.
-        val bottom = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val bottom = bottomOf(insets)
+        if (bottom == bottomInset) return
+        bottomInset = bottom
+        requestLayout()
+        // После поворота экрана отступы приходят, когда окно клавиатуры уже измерено: такой requestLayout
+        // теряется, окно остаётся прежней высоты, и нижний ряд уходит под кнопки навигации. Повтор - со следующего кадра.
+        post { requestLayout() }
+    }
+
+    /**
+     * Отступ снизу. Окно клавиатуры лежит под системной полосой навигации (Android 15+): клавиши - выше неё.
+     * При жестах система рисует в окне клавиатуры свою полосу с кнопками «свернуть» и «сменить
+     * клавиатуру» (tappableElement, 48 dp) - клавиши встают над ней, как у Gboard.
+     */
+    private fun bottomOf(insets: WindowInsets): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             maxOf(
                 insets.getInsets(WindowInsets.Type.navigationBars()).bottom,
                 insets.getInsets(WindowInsets.Type.tappableElement()).bottom,
@@ -190,13 +202,10 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
             @Suppress("DEPRECATION")
             insets.systemWindowInsetBottom
         }
-        if (bottom != bottomInset) {
-            bottomInset = bottom
-            requestLayout()
-        }
-    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        // отступ - по последним отступам окна, даже если onApplyWindowInsets до этой View ещё не дошёл
+        rootWindowInsets?.let { bottomInset = bottomOf(it) }
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val bar = barHeightPx()
         val keys = keysHeightPx()
