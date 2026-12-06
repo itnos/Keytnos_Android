@@ -70,18 +70,28 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
     /** Страница клавиш: буквы, «123» или «#+=». */
     private var page = KeyboardPage.LETTERS
 
+    /** Ряд цифр над буквами (KeyboardSettings.NUMBER_ROW). */
+    private var numberRow = false
+
+    /** Настройку меняет приложение (тот же процесс): клавиатура перестраивается сразу. Ссылка держит слушателя живым. */
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == KeyboardSettings.NUMBER_ROW) applyNumberRow()
+    }
+
     override var language: KeyboardLanguage = KeyboardLanguage.RUSSIAN
         private set(value) {
             field = value
-            prefs.edit().putString(LANGUAGE_KEY, value.code).apply()
+            prefs.edit().putString(KeyboardSettings.LANGUAGE, value.code).apply()
         }
 
     // region Жизненный цикл
 
     override fun onCreate() {
         super.onCreate()
-        prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        language = KeyboardLanguage.fromCode(prefs.getString(LANGUAGE_KEY, null))
+        prefs = KeyboardSettings.preferences(this)
+        language = KeyboardLanguage.fromCode(prefs.getString(KeyboardSettings.LANGUAGE, null))
+        numberRow = prefs.getBoolean(KeyboardSettings.NUMBER_ROW, false)
+        prefs.registerOnSharedPreferenceChangeListener(settingsListener)
         service = SwipeService(this)
         editorImpl = InputConnectionEditor(this)
         input = TextInput(editorImpl)
@@ -111,7 +121,8 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
         view.keyboard.micVisible = voice != null
         view.strip.emojiVisible = emoji != null
         applyAppearance()
-        view.keyboard.layoutModel = KeyboardLayout.forPage(page, language)
+        view.numberRow = numberRow
+        view.keyboard.layoutModel = layoutFor(page)
         return view
     }
 
@@ -126,7 +137,7 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
             page = if (inputClass == InputType.TYPE_CLASS_NUMBER || inputClass == InputType.TYPE_CLASS_PHONE ||
                 inputClass == InputType.TYPE_CLASS_DATETIME
             ) KeyboardPage.SYMBOLS else KeyboardPage.LETTERS
-            root?.keyboard?.layoutModel = KeyboardLayout.forPage(page, language)
+            root?.keyboard?.layoutModel = layoutFor(page)
             input.reset()
         } else {
             input.contextDidChange()
@@ -189,6 +200,7 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
     }
 
     override fun onDestroy() {
+        prefs.unregisterOnSharedPreferenceChangeListener(settingsListener)
         voice?.release()
         service.close()
         super.onDestroy()
@@ -225,7 +237,18 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
 
     private fun setPage(newPage: KeyboardPage) {
         page = newPage
-        root?.keyboard?.layoutModel = KeyboardLayout.forPage(newPage, language)
+        root?.keyboard?.layoutModel = layoutFor(newPage)
+    }
+
+    private fun layoutFor(page: KeyboardPage): KeyboardLayout = KeyboardLayout.forPage(page, language, numberRow)
+
+    /** Включили или выключили ряд цифр над буквами: клавиши - на ряд выше или ниже, раскладка - заново. */
+    private fun applyNumberRow() {
+        val value = prefs.getBoolean(KeyboardSettings.NUMBER_ROW, false)
+        if (value == numberRow) return
+        numberRow = value
+        root?.numberRow = value
+        root?.keyboard?.layoutModel = layoutFor(page)
     }
 
     /** Другой язык: клавиши просто перерисовываются, без анимации; со страниц знаков - сразу буквы. */
@@ -423,10 +446,6 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
     // endregion
 
     companion object {
-        private const val PREFS = "keyboard"
-
-        /** Язык запоминается между открытиями клавиатуры. */
-        private const val LANGUAGE_KEY = "keyboard.language"
 
         /** Клавиша буквы: заглавные, «ё», «ъ» и буквы со знаками (é) - по своей основной клавише. */
         fun keyIndex(c: Char, keys: String): Int {

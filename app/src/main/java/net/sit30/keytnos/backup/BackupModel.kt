@@ -6,6 +6,7 @@ import java.util.Date
 import java.util.Locale
 import net.sit30.keytnos.BuildConfig
 import net.sit30.keytnos.emoji.EmojiHistory
+import net.sit30.keytnos.ime.KeyboardSettings
 import net.sit30.keytnos.words.UserWord
 import net.sit30.keytnos.words.UserWords
 import net.sit30.keytnos.words.UserWordsStore
@@ -51,7 +52,7 @@ class BackupModel(context: Context) {
         return UserDataBackup(
             app = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             ownWords = own, learnedWords = learned, emoji = emoji,
-            settings = UserDataBackup.Settings(UserWordsStore.learning, UserWordsStore.profanity),
+            settings = UserDataBackup.Settings(UserWordsStore.learning, UserWordsStore.profanity, KeyboardSettings.numberRow(app)),
         )
     }
 
@@ -105,6 +106,7 @@ class BackupModel(context: Context) {
         if (BackupPart.SETTINGS in parts && settings != null) {
             UserWordsStore.learning = settings.learning
             settings.profanity?.let { UserWordsStore.profanity = it }
+            settings.numberRow?.let { KeyboardSettings.setNumberRow(app, it) }
             done.add("Настройки: " + settingsText(settings))
         }
         return done
@@ -138,10 +140,11 @@ class BackupModel(context: Context) {
             BackupPart.SETTINGS -> backup.settings?.let { settingsText(it) }
         }
 
-        /** «обучение включено, нецензурные слова включены». */
+        /** «обучение включено, нецензурные слова включены, ряд цифр выключен». */
         private fun settingsText(settings: UserDataBackup.Settings): String {
             var text = if (settings.learning) "обучение включено" else "обучение выключено"
             settings.profanity?.let { text += if (it) ", нецензурные слова включены" else ", нецензурные слова выключены" }
+            settings.numberRow?.let { text += if (it) ", ряд цифр включён" else ", ряд цифр выключен" }
             return text
         }
 

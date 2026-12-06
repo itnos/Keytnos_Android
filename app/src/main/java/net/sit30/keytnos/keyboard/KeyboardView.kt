@@ -220,8 +220,8 @@ class KeyboardView(context: Context) : View(context) {
         val f = placed.frame
         val labelColor = if (placed.key.action == KeyAction.Enter) theme.enterLabel else theme.keyLabel
         when (val action = placed.key.action) {
-            is KeyAction.Letter -> drawText(canvas, if (shiftState == ShiftState.OFF) action.text else action.text.uppercase(), f, letterSize(), labelColor)
-            is KeyAction.Symbol -> drawText(canvas, action.text, f, letterSize(), labelColor)
+            is KeyAction.Letter -> drawText(canvas, if (shiftState == ShiftState.OFF) action.text else action.text.uppercase(), f, labelSize(f), labelColor)
+            is KeyAction.Symbol -> drawText(canvas, action.text, f, labelSize(f), labelColor)
             KeyAction.Shift -> drawIcon(
                 canvas,
                 when (shiftState) {
@@ -255,6 +255,9 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun letterSize(): Float = (if (compact) 20 else 23) * density
+
+    /** Надпись клавиши: как у букв, а в низком ряду (ряд цифр над буквами) - меньше, по высоте плашки. */
+    private fun labelSize(frame: RectF): Float = min(letterSize(), frame.height() * 0.55f)
 
     /** Пробел: название языка и стрелки «‹ ›» вплотную к нему; справа значок микрофона, название левее. */
     private fun drawSpace(canvas: Canvas, placed: PlacedKey) {

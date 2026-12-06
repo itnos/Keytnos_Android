@@ -15,6 +15,7 @@ import net.sit30.keytnos.keyboard.KeyboardTheme
 import net.sit30.keytnos.keyboard.KeyboardView
 import net.sit30.keytnos.keyboard.SuggestionStrip
 import net.sit30.keytnos.keyboard.SwipeTrail
+import net.sit30.keytnos.layout.KeyboardLayout
 
 /**
  * Всё окно клавиатуры, сверху вниз:
@@ -72,6 +73,14 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
             requestLayout()
         }
 
+    /** Ряд цифр над буквами: клавиши на ряд выше на всех страницах (высота клавиатуры не прыгает при «123»). */
+    var numberRow = false
+        set(value) {
+            if (field == value) return
+            field = value
+            requestLayout()
+        }
+
     private var bottomInset = 0
     private val backgroundPaint = Paint().apply { color = theme.background }
 
@@ -97,7 +106,8 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
 
     private fun stripHeightPx(): Int = ((if (compact) 40 else 48) * density).toInt()
     private fun stripBandPx(): Int = ((if (compact) 16 else 20) * density).toInt()
-    private fun keysHeightPx(): Int = ((if (compact) 40 else 54) * density * 4).toInt()
+    private fun keysHeightPx(): Int =
+        ((if (compact) 40 else 54) * density * (4 + if (numberRow) KeyboardLayout.NUMBER_ROW_HEIGHT else 0f)).toInt()
 
     /** Пустое место слева и значок смайлика справа в строке подсказок (как SuggestionStrip.side). */
     private fun stripSidePx(): Int = minOf(stripHeightPx(), (48 * density).toInt())

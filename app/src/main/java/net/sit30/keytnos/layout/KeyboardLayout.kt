@@ -114,15 +114,18 @@ class KeyboardLayout(
     /** Сколько буквенных клавиш помещается в ряд. */
     val rowUnits: Float,
     val rows: List<List<Key>>,
+    /** Высоты рядов в долях обычного ряда: ряд цифр над буквами ниже (NUMBER_ROW_HEIGHT), остальные - 1. */
+    val rowHeights: List<Float> = List(rows.size) { 1f },
 ) {
     companion object {
-        fun forPage(page: KeyboardPage, language: KeyboardLanguage): KeyboardLayout = when (page) {
-            KeyboardPage.LETTERS -> letters(language)
+        /** numberRow - ряд цифр 1-0 над буквами (настройка «Ряд цифр над буквами»). */
+        fun forPage(page: KeyboardPage, language: KeyboardLanguage, numberRow: Boolean = false): KeyboardLayout = when (page) {
+            KeyboardPage.LETTERS -> letters(language, numberRow)
             KeyboardPage.SYMBOLS -> symbols(language, more = false)
             KeyboardPage.MORE_SYMBOLS -> symbols(language, more = true)
         }
 
-        fun letters(language: KeyboardLanguage): KeyboardLayout {
+        fun letters(language: KeyboardLanguage, numberRow: Boolean = false): KeyboardLayout {
             val rows = language.letterRows
             val alternates = language.alternates
             fun letterRow(letters: String) = letters.map { c ->
@@ -131,11 +134,18 @@ class KeyboardLayout(
             }
             val third = listOf(Key(KeyAction.Shift, language.functionWidth)) + letterRow(rows[2]) +
                 Key(KeyAction.Backspace, language.functionWidth)
+            val letterRows = listOf(letterRow(rows[0]), letterRow(rows[1]), third, bottomRow(KeyboardPage.LETTERS, language.rowUnits))
+            // ряд цифр - во всю ширину букв, по десять клавиш: свайп его не видит (нормировка - по буквам)
+            val digits = "1234567890".map { Key(KeyAction.Symbol(it.toString()), language.rowUnits / 10f) }
+            if (!numberRow) return KeyboardLayout(KeyboardPage.LETTERS, language, language.rowUnits, letterRows)
             return KeyboardLayout(
                 KeyboardPage.LETTERS, language, language.rowUnits,
-                listOf(letterRow(rows[0]), letterRow(rows[1]), third, bottomRow(KeyboardPage.LETTERS, language.rowUnits)),
+                listOf(digits) + letterRows, listOf(NUMBER_ROW_HEIGHT) + List(letterRows.size) { 1f },
             )
         }
+
+        /** Ряд цифр над буквами - дополнительный, он ниже обычного ряда. */
+        const val NUMBER_ROW_HEIGHT = 0.7f
 
         /**
          * Две страницы знаков: «123» - цифры и частые знаки, «#+=» (more) - скобки, математика, валюты.
@@ -195,6 +205,7 @@ class KeyboardGeometry(layout: KeyboardLayout, width: Float, height: Float, hGap
     /**
      * Область трёх буквенных рядов. Точки жеста и центры клавиш нормируются по ней в 0..1:
      * ширина ряда (rowUnits клавиш) -> 0..1 по x, три ряда -> 0..1 по y (как в обучении модели FUTO).
+     * Ряд цифр над буквами в неё не входит: для движка с ним ничего не меняется.
      */
     val lettersArea: RectF
 
@@ -202,26 +213,31 @@ class KeyboardGeometry(layout: KeyboardLayout, width: Float, height: Float, hGap
     val unit: Float
 
     init {
-        val rowHeight = height / layout.rows.size
+        // обычный ряд - rowHeight, ряды со своей долей (ряд цифр) - ниже; сверху вниз без промежутков
+        val rowHeight = height / layout.rowHeights.sum()
         unit = (width - 2 * sideInset) / layout.rowUnits
         val placed = ArrayList<PlacedKey>()
+        val tops = FloatArray(layout.rows.size + 1)
+        for (r in layout.rows.indices) tops[r + 1] = tops[r] + rowHeight * layout.rowHeights[r]
         layout.rows.forEachIndexed { r, row ->
             val rowWidth = row.sumOf { it.width.toDouble() }.toFloat()
             var x = sideInset + (layout.rowUnits - rowWidth) / 2 * unit
-            val y = r * rowHeight
+            val y = tops[r]
+            val h = tops[r + 1] - tops[r]
             row.forEachIndexed { i, key ->
                 val w = key.width * unit
-                val cell = RectF(x, y, x + w, y + rowHeight)
+                val cell = RectF(x, y, x + w, y + h)
                 // крайние ячейки тянутся до краёв экрана, чтобы промах мимо края попадал в клавишу
                 if (i == 0) cell.left = 0f
                 if (i == row.size - 1) cell.right = width
-                val frame = RectF(x + hGap / 2, y + vGap / 2, x + w - hGap / 2, y + rowHeight - vGap / 2)
+                val frame = RectF(x + hGap / 2, y + vGap / 2, x + w - hGap / 2, y + h - vGap / 2)
                 placed.add(PlacedKey(key, r, cell, frame))
                 x += w
             }
         }
         keys = placed
-        lettersArea = RectF(sideInset, 0f, sideInset + unit * layout.rowUnits, rowHeight * 3)
+        val firstLetterRow = layout.rows.indexOfFirst { row -> row.any { it.letter != null } }.coerceAtLeast(0)
+        lettersArea = RectF(sideInset, tops[firstLetterRow], sideInset + unit * layout.rowUnits, tops[firstLetterRow] + 3 * rowHeight)
     }
 
     fun keyAt(x: Float, y: Float): PlacedKey? {

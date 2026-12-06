@@ -39,8 +39,11 @@ class UserDataBackup(
 
     class Emoji(val emoji: String, val count: Double, val time: Double)
 
-    /** learning - «Учиться на моих словах», profanity - «Нецензурные слова» (null - в файле нет, старая сборка). */
-    class Settings(val learning: Boolean, val profanity: Boolean? = null)
+    /**
+     * learning - «Учиться на моих словах», profanity - «Нецензурные слова», numberRow - «Ряд цифр над буквами»
+     * (null - в файле нет, его выгрузила старая сборка).
+     */
+    class Settings(val learning: Boolean, val profanity: Boolean? = null, val numberRow: Boolean? = null)
 
     /** Файл не читается: текст для человека. */
     class ReadError(message: String) : Exception(message)
@@ -58,7 +61,12 @@ class UserDataBackup(
         root.put("format", FORMAT)
         learnedWords?.let { root.put("learnedWords", wordsArray(it)) }
         ownWords?.let { root.put("ownWords", wordsArray(it)) }
-        settings?.let { s -> root.put("settings", JSONObject().put("learning", s.learning).apply { s.profanity?.let { put("profanity", it) } }) }
+        settings?.let { s ->
+            val json = JSONObject().put("learning", s.learning)
+            s.numberRow?.let { json.put("numberRow", it) }
+            s.profanity?.let { json.put("profanity", it) }
+            root.put("settings", json)
+        }
         root.put("version", VERSION)
         return root.toString(2) + "\n"
     }
@@ -118,8 +126,12 @@ class UserDataBackup(
                 }
             }
             val settings = root.optJSONObject("settings")?.let { s ->
-                if (!s.has("learning") && !s.has("profanity")) null
-                else Settings(s.optBoolean("learning", true), if (s.has("profanity")) s.optBoolean("profanity", true) else null)
+                if (!s.has("learning") && !s.has("profanity") && !s.has("numberRow")) null
+                else Settings(
+                    s.optBoolean("learning", true),
+                    if (s.has("profanity")) s.optBoolean("profanity", true) else null,
+                    if (s.has("numberRow")) s.optBoolean("numberRow", false) else null,
+                )
             }
             return UserDataBackup(created, root.optString("app").ifEmpty { null }, own, learned, emoji, settings)
         }

@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import net.sit30.keytnos.backup.BackupScreen
+import net.sit30.keytnos.ime.KeyboardSettings
 import net.sit30.keytnos.ime.KeytnosIme
 import net.sit30.keytnos.voice.VoiceSettingsScreen
 import net.sit30.keytnos.words.OwnWordsScreen
@@ -225,8 +227,15 @@ private fun MainScreen(onOpen: (Screen) -> Unit) {
             }
 
             item { SectionTitle("Настройки") }
+            item {
+                var numberRow by remember { mutableStateOf(KeyboardSettings.numberRow(context)) }
+                SwitchRow("Ряд цифр над буквами", "Цифры 1-0 всегда видны над буквами, без перехода на «123».", numberRow) {
+                    numberRow = it
+                    KeyboardSettings.setNumberRow(context, it)
+                }
+            }
             item { NavRow("Голос", "Речь распознаётся прямо на телефоне движком tinyasr.") { onOpen(Screen.VOICE) } }
-            item { NavRow("Мои слова", "То, что вы добавили сами: фамилии, названия, email; они подставляются первыми.") { onOpen(Screen.OWN_WORDS) } }
+            item { NavRow("Мои слова", "То, что вы добавили сами: названия, фразы, email; они подставляются первыми.") { onOpen(Screen.OWN_WORDS) } }
             item { NavRow("Персонализация", "Слова, которые клавиатура собрала из вашего набора.") { onOpen(Screen.PERSONALIZATION) } }
             item {
                 NavRow(
@@ -284,6 +293,22 @@ private fun NavRow(title: String, subtitle: String?, onClick: () -> Unit) {
         if (subtitle != null) {
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
 }
