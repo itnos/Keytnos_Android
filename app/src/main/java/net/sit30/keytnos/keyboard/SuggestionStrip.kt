@@ -37,6 +37,9 @@ class SuggestionStrip(context: Context) : View(context) {
     /** Нажат значок смайлика. */
     var onEmoji: (() -> Unit)? = null
 
+    /** Варианты в строке сменились (пустая строка или нет - isEmpty). */
+    var onContentChange: (() -> Unit)? = null
+
     /** Показывать значок смайлика (есть панель смайликов). */
     var emojiVisible = false
         set(value) {
@@ -116,6 +119,7 @@ class SuggestionStrip(context: Context) : View(context) {
         slots = Array(3) { newSlots.getOrNull(it) }
         highlighted.fill(false)
         invalidate()
+        onContentChange?.invoke()
     }
 
     // region Нажатия

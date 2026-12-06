@@ -7,12 +7,16 @@ import android.content.res.Configuration
 import android.graphics.PointF
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.os.Bundle
 import android.text.InputType
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InlineSuggestionsRequest
+import android.view.inputmethod.InlineSuggestionsResponse
 import android.view.inputmethod.InputMethodManager
+import androidx.annotation.RequiresApi
 import java.text.Normalizer
 import net.sit30.keytnos.R
 import net.sit30.keytnos.app.MainActivity
@@ -49,6 +53,10 @@ import net.sit30.keytnos.words.WordsFeatureFactory
  */
 class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
     private var root: KeyboardRootView? = null
+
+    /** Предложения менеджера паролей в строке подсказок (Android 11+). */
+    private val inlineAutofill: InlineAutofill? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) InlineAutofill(this) { root } else null
     private lateinit var service: SwipeService
     private lateinit var input: TextInput
     private lateinit var editorImpl: InputConnectionEditor
@@ -128,6 +136,7 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
+        inlineAutofill?.clear()
         root?.keyboard?.cancelTouches()
         voice?.keyboardHidden()
         emoji?.keyboardHidden()
@@ -159,6 +168,14 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
 
     /** Во весь экран (в альбомной) клавиатура не раскрывается: поле приложения остаётся видно. */
     override fun onEvaluateFullscreenMode(): Boolean = false
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? =
+        inlineAutofill?.request(uiExtras, root?.theme ?: KeyboardTheme.make(this))
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean =
+        inlineAutofill?.response(response) ?: false
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

@@ -7,6 +7,7 @@ composeBom = "2026.01.01"
 lifecycle = "2.9.4"
 recyclerview = "1.4.0"
 coroutines = "1.10.2"
+autofill = "1.3.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -20,6 +21,7 @@ compose-material-icons-core = { group = "androidx.compose.material", name = "mat
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+androidx-autofill = { group = "androidx.autofill", name = "autofill", version.ref = "autofill" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

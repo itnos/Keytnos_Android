@@ -8,6 +8,8 @@ import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
 import net.sit30.keytnos.keyboard.KeyPopup
 import net.sit30.keytnos.keyboard.KeyboardTheme
 import net.sit30.keytnos.keyboard.KeyboardView
@@ -21,6 +23,7 @@ import net.sit30.keytnos.keyboard.SwipeTrail
  * - клавиши; их View заходит вверх на нижнюю полоску строки подсказок (stripBand), оттуда начинается свайп;
  * - отступ под системную полосу навигации (цвет фона клавиатуры).
  * Поверх: след пальца (над клавишами), окошки над клавишами (всё окно), панель голоса или смайликов.
+ * Предложения менеджера паролей (автозаполнение Android 11+) - на месте вариантов строки подсказок, пока строка пуста.
  */
 @SuppressLint("ViewConstructor")
 class KeyboardRootView(context: Context) : ViewGroup(context) {
@@ -38,6 +41,18 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
     /** Панель на месте клавиш (голос) или строки и клавиш (смайлики). */
     private var panel: View? = null
     private var panelCoversStrip = false
+
+    /** Предложения автозаполнения: ряд с прокруткой вбок между пустым местом слева и значком смайлика. */
+    private val inlineRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = android.view.Gravity.CENTER_VERTICAL
+    }
+    private val inlineScroll = HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        isFillViewport = true
+        visibility = GONE
+        addView(inlineRow, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
 
     var theme: KeyboardTheme = KeyboardTheme.make(context)
         set(value) {
@@ -65,8 +80,10 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
         clipChildren = false
         addView(strip)
         addView(keyboard)
+        addView(inlineScroll)  // над клавишами: нижняя полоска строки - их, а предложения нажимаются целиком
         addView(trail)
         addView(popup)
+        strip.onContentChange = { updateInline() }
         keyboard.strip = strip
         keyboard.popup = popup
         keyboard.trail = trail
@@ -82,6 +99,31 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
     private fun stripBandPx(): Int = ((if (compact) 16 else 20) * density).toInt()
     private fun keysHeightPx(): Int = ((if (compact) 40 else 54) * density * 4).toInt()
 
+    /** Пустое место слева и значок смайлика справа в строке подсказок (как SuggestionStrip.side). */
+    private fun stripSidePx(): Int = minOf(stripHeightPx(), (48 * density).toInt())
+
+    /** Высота предложения автозаполнения, px. */
+    val inlineHeight: Int get() = ((if (compact) 32 else 38) * density).toInt()
+
+    /** Показать предложения автозаполнения (пустой список - убрать). */
+    fun showInline(views: List<View>) {
+        inlineRow.removeAllViews()
+        val gap = (6 * density).toInt()
+        for (view in views) {
+            inlineRow.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = gap
+            })
+        }
+        inlineScroll.scrollTo(0, 0)
+        updateInline()
+    }
+
+    /** Предложения видны, пока в строке подсказок нет вариантов и её не закрывает своя строка или панель. */
+    private fun updateInline() {
+        val show = inlineRow.childCount > 0 && strip.isEmpty && topBar == null && !(panel != null && panelCoversStrip)
+        inlineScroll.visibility = if (show) VISIBLE else GONE
+    }
+
     /** Высота строки над клавишами: строка подсказок или своя строка панели. */
     private fun barHeightPx(): Int = if (topBar != null) topBarHeight else stripHeightPx()
 
@@ -92,6 +134,7 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
         topBarHeight = heightPx
         if (bar != null) addView(bar, indexOfChild(keyboard))
         strip.visibility = if (bar == null) VISIBLE else GONE
+        updateInline()
         // нижняя полоска строки подсказок нужна клавишам, только когда видна сама строка
         keyboard.stripBand = if (bar == null) stripBandPx().toFloat() else 0f
         trail.offsetY = keyboard.stripBand
@@ -104,6 +147,7 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
         panel = view
         panelCoversStrip = coverStrip
         if (view != null) addView(view, indexOfChild(popup))
+        updateInline()
         requestLayout()
     }
 
@@ -149,6 +193,7 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
         val height = popupZone + bar + keys + bottomInset
         fun exactly(size: Int) = MeasureSpec.makeMeasureSpec(size, MeasureSpec.EXACTLY)
         strip.measure(exactly(width), exactly(stripHeightPx()))
+        inlineScroll.measure(exactly(width - 2 * stripSidePx()), exactly(stripHeightPx()))
         topBar?.measure(exactly(width), exactly(topBarHeight))
         val band = keyboard.stripBand.toInt()
         keyboard.measure(exactly(width), exactly(keys + band))
@@ -165,6 +210,7 @@ class KeyboardRootView(context: Context) : ViewGroup(context) {
         val keysTop = barTop + bar
         val keys = keysHeightPx()
         strip.layout(0, barTop, width, barTop + stripHeightPx())
+        inlineScroll.layout(stripSidePx(), barTop, width - stripSidePx(), barTop + stripHeightPx())
         topBar?.layout(0, barTop, width, barTop + topBarHeight)
         val band = keyboard.stripBand.toInt()
         keyboard.layout(0, keysTop - band, width, keysTop + keys)

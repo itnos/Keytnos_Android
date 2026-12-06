@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Только отладочная сборка: проверка предложений автозаполнения в строке подсказок в эмуляторе. Служба и экран
+     выключены (на телефоне в списке служб автозаполнения их нет); включает их TestToggleReceiver, см. TestAutofillService. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service
+            android:name="net.sit30.keytnos.debug.TestAutofillService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Keytnos: проверка автозаполнения"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.autofill"
+                android:resource="@xml/test_autofill_service" />
+        </service>
+        <receiver
+            android:name="net.sit30.keytnos.debug.TestToggleReceiver"
+            android:exported="true" />
+        <activity
+            android:name="net.sit30.keytnos.debug.TestLoginActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="Keytnos: вход для проверки" />
+    </application>
+</manifest>
