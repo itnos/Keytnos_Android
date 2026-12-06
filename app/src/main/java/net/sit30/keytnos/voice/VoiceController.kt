@@ -33,6 +33,7 @@ import net.sit30.keytnos.layout.KeyboardLanguage
  * «Готово» и отпущенный палец ждут конца слова (до секунды). Готовая фраза сразу встаёт в поле, туда, где курсор;
  * слова в панели можно заменить вариантом или стереть, крестик стирает надиктованное (5 с можно вернуть).
  * Движок tinyasr качается при первом включении, запись при этом уже идёт и потом догоняется.
+ * Пока голос открыт (от начала записи до возврата клавиш), экран сам не гаснет.
  * Всё - на главном потоке.
  */
 class VoiceController(private val host: KeyboardHost) : VoiceFeature, VoiceModelDownloader.Listener {
@@ -265,6 +266,7 @@ class VoiceController(private val host: KeyboardHost) : VoiceFeature, VoiceModel
         startCapture()
         panel.wave.reset()  // новая запись начинается с ровной строки точек
         showUI(true)
+        keepScreenOn(true)
         scheduleFrame()
         updateStripMode()
         render()
@@ -386,6 +388,7 @@ class VoiceController(private val host: KeyboardHost) : VoiceFeature, VoiceModel
         dropSelection()
         main.removeCallbacks(undoTimer)
         undo = null
+        keepScreenOn(false)
         showUI(false)
         host.textChanged()
     }
@@ -883,6 +886,15 @@ class VoiceController(private val host: KeyboardHost) : VoiceFeature, VoiceModel
                 removePanel()
             }
         }
+    }
+
+    /**
+     * Экран не гаснет, пока открыт голосовой ввод: человек диктует, не касаясь экрана, и смотрит на текст.
+     * Флаг держит строка записи: она в окне клавиатуры всю запись, и в паузе с клавишами тоже;
+     * клавиатура ушла с экрана - флаг больше не действует.
+     */
+    private fun keepScreenOn(on: Boolean) {
+        (if (on) strip else stripView)?.keepScreenOn = on
     }
 
     /** Сообщение на месте подсказок, когда голос не включился (нет разрешения, нет сети...), на 4 с. */
