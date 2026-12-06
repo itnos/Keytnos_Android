@@ -10,7 +10,6 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
@@ -78,6 +77,12 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     var listener: Listener? = null
+
+    /** Палец коснулся клавиши; repeated - повтор «стереть» по удержанию: звук и виброотклик (KeyFeedback). */
+    var onKeyDown: ((key: Key, repeated: Boolean) -> Unit)? = null
+
+    /** Над клавишей открылось окошко по долгому нажатию (знаки, меню глобуса): виброотклик. */
+    var onKeyHeld: (() -> Unit)? = null
 
     var layoutModel: KeyboardLayout = KeyboardLayout.letters(KeyboardLanguage.RUSSIAN)
         set(value) {
@@ -220,7 +225,13 @@ class KeyboardView(context: Context) : View(context) {
         val f = placed.frame
         val labelColor = if (placed.key.action == KeyAction.Enter) theme.enterLabel else theme.keyLabel
         when (val action = placed.key.action) {
-            is KeyAction.Letter -> drawText(canvas, if (shiftState == ShiftState.OFF) action.text else action.text.uppercase(), f, labelSize(f), labelColor)
+            is KeyAction.Letter -> {
+                val hint = placed.key.hint
+                // со знаком в углу буква чуть ниже середины, чтобы заглавные не упирались в знак
+                val letterFrame = if (hint == null) f else hintedLetterFrame.apply { set(f); offset(0f, f.height() * 0.06f) }
+                drawText(canvas, if (shiftState == ShiftState.OFF) action.text else action.text.uppercase(), letterFrame, labelSize(f), labelColor)
+                hint?.let { drawHint(canvas, it, f) }
+            }
             is KeyAction.Symbol -> drawText(canvas, action.text, f, labelSize(f), labelColor)
             KeyAction.Shift -> drawIcon(
                 canvas,
@@ -255,6 +266,20 @@ class KeyboardView(context: Context) : View(context) {
     }
 
     private fun letterSize(): Float = (if (compact) 20 else 23) * density
+
+    /** Рамка буквы под знаком в углу (сдвинута вниз), одна на все клавиши: onDraw без новых объектов. */
+    private val hintedLetterFrame = RectF()
+
+    /** Знак мелко над буквой («Дополнительные символы»), как у Gboard: в правом верхнем углу клавиши. */
+    private fun drawHint(canvas: Canvas, hint: String, frame: RectF) {
+        labelPaint.textSize = max(9 * density, letterSize() * 0.45f)
+        labelPaint.color = theme.keyHint
+        labelPaint.alpha = (labelPaint.alpha * dim).toInt()
+        // верх цифры - в 3 dp от верха плашки (высота цифр Roboto - 0,71 кегля), правый край знака - в 5 dp от края
+        val x = frame.right - 5 * density - labelPaint.measureText(hint) / 2
+        val baseline = frame.top + 3 * density + labelPaint.textSize * 0.71f
+        canvas.drawText(hint, x, baseline, labelPaint)
+    }
 
     /** Надпись клавиши: как у букв, а в низком ряду (ряд цифр над буквами) - меньше, по высоте плашки. */
     private fun labelSize(frame: RectF): Float = min(letterSize(), frame.height() * 0.55f)
@@ -472,6 +497,7 @@ class KeyboardView(context: Context) : View(context) {
         } else {
             pressedKeys.add(placed)
         }
+        onKeyDown?.invoke(placed.key, false)
         invalidate()
         // буквы и знаки показывают увеличенную копию над собой
         displayedText(placed.key)?.let {
@@ -489,6 +515,7 @@ class KeyboardView(context: Context) : View(context) {
                     if (state.swiping || state.committed || state.trailShown || state.maxDrift >= holdTolerance) return@Runnable
                     if (active[id] !== state) return@Runnable
                     state.alternateShown = true
+                    onKeyHeld?.invoke()
                     val options = alternatives.options.map { if (shiftState == ShiftState.OFF) it else it.uppercase() }
                     popup?.showAlternatives(options, alternatives.selected, toPopup(state.placed.frame))
                     popupOwner = id
@@ -608,12 +635,18 @@ class KeyboardView(context: Context) : View(context) {
                     if (popupOwner == id && index in items.indices) listener?.onGlobeMenu(items[index])
                 }
                 state.alternateShown -> {
-                    // печатается выбранная в окошке буква (строчная: заглавную делает TextInput по Shift)
-                    val options = state.placed.key.alternatives?.options ?: emptyList()
+                    // печатается выбранная в окошке буква (строчная: заглавную делает TextInput по Shift);
+                    // знак над буквой («Дополнительные символы») - первый в окошке, он печатается как клавиша знака
+                    val key = state.placed.key
+                    val options = key.alternatives?.options ?: emptyList()
                     val index = popup?.selectedIndex ?: -1
-                    if (index in options.indices) {
+                    val hint = key.hint
+                    if (hint != null && index == 0) {
                         lastKeyTime = SystemClock.uptimeMillis()
-                        listener?.onKey(state.placed.key, options[index], geometry?.normalized(state.start.x, state.start.y))
+                        listener?.onKey(Key(KeyAction.Symbol(hint), key.width), hint, null)
+                    } else if (index in options.indices) {
+                        lastKeyTime = SystemClock.uptimeMillis()
+                        listener?.onKey(key, options[index], geometry?.normalized(state.start.x, state.start.y))
                     }
                 }
                 state.inStrip -> finishStripTouch(state, x, y)
@@ -731,6 +764,7 @@ class KeyboardView(context: Context) : View(context) {
             val repeat = object : Runnable {
                 override fun run() {
                     listener?.onKey(key, null, null)
+                    onKeyDown?.invoke(key, true)
                     postDelayed(this, BACKSPACE_REPEAT_INTERVAL_MS)
                 }
             }
@@ -758,6 +792,7 @@ class KeyboardView(context: Context) : View(context) {
             if (state.swiping || state.committed || state.trailShown || state.maxDrift >= holdTolerance) return@Runnable
             if (active[state.pointerId] !== state) return@Runnable
             state.menuShown = true
+            onKeyHeld?.invoke()
             pressedKeys.remove(state.placed)
             invalidate()
             popup?.showMenu(GLOBE_MENU_ICONS, 0, toPopup(state.placed.frame))
@@ -800,7 +835,7 @@ class KeyboardView(context: Context) : View(context) {
             state.cursorTime = SystemClock.uptimeMillis()
             pressedKeys.remove(state.placed)
             setDimmed(true)
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            onKeyHeld?.invoke()  // вибрация по настройке «Виброотклик клавиш», как у окошка долгого нажатия
             listener?.onCursorModeBegin()
         }
         state.cursorTimer = timer

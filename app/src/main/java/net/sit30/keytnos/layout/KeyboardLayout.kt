@@ -40,6 +40,14 @@ enum class KeyboardLanguage(
     /** Буквы по долгому нажатию - из таблицы AOSP (KeyAlternates.kt, tools/build_alternates.py). */
     internal val alternates: Map<String, KeyAlternatives> get() = KeyAlternatesTable.table[code] ?: emptyMap()
 
+    /**
+     * Знаки над буквами (настройка «Дополнительные символы»): по строке на буквенный ряд, по знаку на букву слева
+     * направо. Русская - цифры, частые знаки, валюты и кавычки-ёлочки; английская - те же знаки на тех же местах,
+     * сколько клавиш в ряду.
+     */
+    internal val extraSymbolRows: List<List<String>>
+        get() = EXTRA_SYMBOL_ROWS.zip(letterRows) { symbols, letters -> symbols.take(letters.length) }
+
     /** Следующий язык при свайпе по пробелу (direction: 1 - вправо, -1 - влево). */
     fun switched(direction: Int): KeyboardLanguage {
         val all = entries
@@ -49,6 +57,12 @@ enum class KeyboardLanguage(
 
     companion object {
         fun fromCode(code: String?): KeyboardLanguage = entries.firstOrNull { it.code == code } ?: RUSSIAN
+
+        private val EXTRA_SYMBOL_ROWS = listOf(
+            listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "~"),
+            listOf("-", "/", ":", ";", "(", ")", "₽", "&", "@", "\"", "="),
+            listOf("\$", "€", ".", ",", "?", "!", "'", "«", "»"),
+        )
     }
 }
 
@@ -100,8 +114,14 @@ data class Key(
     val width: Float,
     /** Буквы и знаки по долгому нажатию: [ё, е] на «е», [a, à, á, …] на «a», [; / ( ) # … ! ?] на точке. */
     val alternatives: KeyAlternatives? = null,
+    /** Знак мелко над буквой (настройка «Дополнительные символы»): первый в ряду долгого нажатия и выбран сразу. */
+    val hint: String? = null,
 ) {
     val letter: String? get() = (action as? KeyAction.Letter)?.text
+
+    /** Та же клавиша со знаком над буквой: долгое нажатие открывает [знак, прежние буквы] с выбранным знаком ([5, ё, е] на «е», [1] на «й»). */
+    fun withHint(hint: String): Key =
+        copy(hint = hint, alternatives = KeyAlternatives(listOf(hint) + (alternatives?.options ?: emptyList()), 0))
 }
 
 /**
@@ -118,23 +138,29 @@ class KeyboardLayout(
     val rowHeights: List<Float> = List(rows.size) { 1f },
 ) {
     companion object {
-        /** numberRow - ряд цифр 1-0 над буквами (настройка «Ряд цифр над буквами»). */
-        fun forPage(page: KeyboardPage, language: KeyboardLanguage, numberRow: Boolean = false): KeyboardLayout = when (page) {
-            KeyboardPage.LETTERS -> letters(language, numberRow)
+        /**
+         * numberRow - ряд цифр 1-0 над буквами (настройка «Ряд цифр над буквами»), extraSymbols - знаки мелко над буквами,
+         * долгое нажатие ставит знак (настройка «Дополнительные символы»).
+         */
+        fun forPage(page: KeyboardPage, language: KeyboardLanguage, numberRow: Boolean = false, extraSymbols: Boolean = false): KeyboardLayout = when (page) {
+            KeyboardPage.LETTERS -> letters(language, numberRow, extraSymbols)
             KeyboardPage.SYMBOLS -> symbols(language, more = false)
             KeyboardPage.MORE_SYMBOLS -> symbols(language, more = true)
         }
 
-        fun letters(language: KeyboardLanguage, numberRow: Boolean = false): KeyboardLayout {
+        fun letters(language: KeyboardLanguage, numberRow: Boolean = false, extraSymbols: Boolean = false): KeyboardLayout {
             val rows = language.letterRows
             val alternates = language.alternates
-            fun letterRow(letters: String) = letters.map { c ->
+            val hints = if (extraSymbols) language.extraSymbolRows else emptyList()
+            fun letterRow(row: Int) = rows[row].mapIndexed { i, c ->
                 val s = c.toString()
-                Key(KeyAction.Letter(s), 1f, alternates[s])
+                val key = Key(KeyAction.Letter(s), 1f, alternates[s])
+                // с рядом цифр над буквами верхний ряд букв без знаков: цифры и так в ряду сверху
+                hints.getOrNull(row)?.getOrNull(i)?.takeUnless { numberRow && row == 0 }?.let { key.withHint(it) } ?: key
             }
-            val third = listOf(Key(KeyAction.Shift, language.functionWidth)) + letterRow(rows[2]) +
+            val third = listOf(Key(KeyAction.Shift, language.functionWidth)) + letterRow(2) +
                 Key(KeyAction.Backspace, language.functionWidth)
-            val letterRows = listOf(letterRow(rows[0]), letterRow(rows[1]), third, bottomRow(KeyboardPage.LETTERS, language.rowUnits))
+            val letterRows = listOf(letterRow(0), letterRow(1), third, bottomRow(KeyboardPage.LETTERS, language.rowUnits))
             // ряд цифр - во всю ширину букв, по десять клавиш: свайп его не видит (нормировка - по буквам)
             val digits = "1234567890".map { Key(KeyAction.Symbol(it.toString()), language.rowUnits / 10f) }
             if (!numberRow) return KeyboardLayout(KeyboardPage.LETTERS, language, language.rowUnits, letterRows)

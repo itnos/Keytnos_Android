@@ -79,7 +79,7 @@ object VoiceModel {
     fun usedBytes(context: Context): Long =
         rootFolder(context).walkTopDown().filter { it.isFile }.sumOf { it.length() }
 
-    /** Удалить движок и недокачанное (раздел «Голос» в приложении). Скачается снова при следующем включении. */
+    /** Удалить движок и недокачанное (экран «Голосовой ввод» в приложении). Скачается снова при следующем включении. */
     fun remove(context: Context) {
         val root = rootFolder(context)
         if (root.exists() && !root.deleteRecursively()) throw VoiceModelException(VoiceModelException.Kind.DISK, "не удалось удалить ${root.name}")
@@ -142,7 +142,7 @@ class VoiceModelException(val kind: Kind, val detail: String = "") : Exception(d
 }
 
 /**
- * Скачивает и ставит движок (VoiceModelDownloader на iOS). Один на процесс: клавиатура и экран «Голос» видят
+ * Скачивает и ставит движок (VoiceModelDownloader на iOS). Один на процесс: клавиатура и экран «Голосовой ввод» видят
  * одну и ту же загрузку. .gz пишется на диск по мере прихода и докачивается после обрыва (Range), распаковка
  * и проверка - когда файл пришёл целиком. Готовые файлы переименовываются на место атомарно.
  * Всё, кроме самой загрузки, - на главном потоке; слушатели зовутся там же.

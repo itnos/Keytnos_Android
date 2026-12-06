@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,16 +48,19 @@ private val components = listOf(
         "Unicode Emoji и CLDR", "список смайликов, их порядок и названия для поиска",
         "Unicode License v3, © 1991-2026 Unicode, Inc.", "https://www.unicode.org/license.txt",
     ),
-    Component("Material Icons", "значки клавиш", "Apache License 2.0", "https://github.com/google/material-design-icons"),
+    Component(
+        "Material Icons и Material Symbols", "значки клавиш и разделов настроек",
+        "Apache License 2.0", "https://github.com/google/material-design-icons",
+    ),
 )
 
 /**
- * «О программе»: версия и открытые компоненты с лицензиями.
+ * «О приложении»: версия, «Как включить» и открытые компоненты с лицензиями.
  * Строка «работает на технологии FUTO Swipe» обязательна по лицензии весов модели
  * (FUTO Model Weights License 1.0, ThirdParty/FutoSwipeModel/LICENSE.md): её нельзя убирать.
  */
 @Composable
-fun AboutScreen() {
+fun AboutScreen(onSetup: () -> Unit) {
     val context = LocalContext.current
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -64,6 +68,12 @@ fun AboutScreen() {
                 Text("Версия ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyLarge)
                 Text("Свайп работает на технологии FUTO Swipe.", style = MaterialTheme.typography.titleMedium)
             }
+            HorizontalDivider()
+            ListItem(
+                headlineContent = { Text("Как включить") },
+                supportingContent = { Text("Включить Keytnos в настройках Android и выбрать для ввода") },
+                modifier = Modifier.clickable(onClick = onSetup),
+            )
             HorizontalDivider()
             Text(
                 "Открытые компоненты",

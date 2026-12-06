@@ -346,17 +346,29 @@ private fun LazyListScope.partsChecklist(
 @Composable
 private fun CheckRow(title: String, detail: String?, checked: Boolean, enabled: Boolean, onToggle: () -> Unit) {
     val alpha = if (enabled) 1f else 0.45f
+    val detailColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)
+    // длинное описание (настройки) - под названием, как на iOS: справа оно сжимало название в столбик из букв;
+    // короткое («нет», «12 слов») - справа
+    val below = detail != null && detail.length > DETAIL_BESIDE_MAX
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onToggle).padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Checkbox(checked = checked && enabled, onCheckedChange = { onToggle() }, enabled = enabled)
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
-        if (detail != null) {
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha), modifier = Modifier.padding(end = 8.dp))
+        Column(Modifier.weight(1f).padding(vertical = if (below) 8.dp else 0.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface.copy(alpha = alpha))
+            if (below && detail != null) {
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor, modifier = Modifier.padding(top = 2.dp, end = 8.dp))
+            }
+        }
+        if (!below && detail != null) {
+            Text(detail, style = MaterialTheme.typography.bodyMedium, color = detailColor, modifier = Modifier.padding(end = 8.dp))
         }
     }
 }
+
+/** Описание длиннее этого (знаков) не помещается справа от названия и идёт под ним. */
+private const val DETAIL_BESIDE_MAX = 24
 
 @Composable
 private fun DoneView(title: String, lines: List<String>) {

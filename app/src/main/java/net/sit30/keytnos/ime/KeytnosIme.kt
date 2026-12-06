@@ -10,7 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.util.Log
-import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsRequest
@@ -30,6 +29,7 @@ import net.sit30.keytnos.input.TextEditor
 import net.sit30.keytnos.input.TextInput
 import net.sit30.keytnos.input.TypedWordRequest
 import net.sit30.keytnos.keyboard.EnterLabel
+import net.sit30.keytnos.keyboard.KeyFeedback
 import net.sit30.keytnos.keyboard.KeyboardTheme
 import net.sit30.keytnos.keyboard.KeyboardView
 import net.sit30.keytnos.keyboard.SuggestionStrip
@@ -73,9 +73,16 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
     /** Ряд цифр над буквами (KeyboardSettings.NUMBER_ROW). */
     private var numberRow = false
 
+    /** Знаки мелко над буквами, долгое нажатие ставит знак (KeyboardSettings.EXTRA_SYMBOLS). */
+    private var extraSymbols = false
+
+    /** Звук и виброотклик нажатия клавиш (экран «Звуки и вибрации» приложения). */
+    private val feedback by lazy { KeyFeedback(this) }
+
     /** Настройку меняет приложение (тот же процесс): клавиатура перестраивается сразу. Ссылка держит слушателя живым. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == KeyboardSettings.NUMBER_ROW) applyNumberRow()
+        if (key == KeyboardSettings.EXTRA_SYMBOLS) applyExtraSymbols()
     }
 
     override var language: KeyboardLanguage = KeyboardLanguage.RUSSIAN
@@ -91,6 +98,7 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
         prefs = KeyboardSettings.preferences(this)
         language = KeyboardLanguage.fromCode(prefs.getString(KeyboardSettings.LANGUAGE, null))
         numberRow = prefs.getBoolean(KeyboardSettings.NUMBER_ROW, false)
+        extraSymbols = prefs.getBoolean(KeyboardSettings.EXTRA_SYMBOLS, false)
         prefs.registerOnSharedPreferenceChangeListener(settingsListener)
         service = SwipeService(this)
         editorImpl = InputConnectionEditor(this)
@@ -109,6 +117,8 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
         val view = KeyboardRootView(this)
         root = view
         view.keyboard.listener = this
+        view.keyboard.onKeyDown = { key, repeated -> feedback.keyDown(key, repeated) }
+        view.keyboard.onKeyHeld = { feedback.keyHeld() }
         view.strip.onSelect = { word -> input.choose(word) }
         view.strip.onLongPress = { text -> words?.longPress(text) }
         view.strip.onEmoji = { emoji?.open() }
@@ -240,7 +250,7 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
         root?.keyboard?.layoutModel = layoutFor(newPage)
     }
 
-    private fun layoutFor(page: KeyboardPage): KeyboardLayout = KeyboardLayout.forPage(page, language, numberRow)
+    private fun layoutFor(page: KeyboardPage): KeyboardLayout = KeyboardLayout.forPage(page, language, numberRow, extraSymbols)
 
     /** Включили или выключили ряд цифр над буквами: клавиши - на ряд выше или ниже, раскладка - заново. */
     private fun applyNumberRow() {
@@ -248,6 +258,14 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
         if (value == numberRow) return
         numberRow = value
         root?.numberRow = value
+        root?.keyboard?.layoutModel = layoutFor(page)
+    }
+
+    /** Включили или выключили знаки над буквами: та же раскладка со знаками или без них. */
+    private fun applyExtraSymbols() {
+        val value = prefs.getBoolean(KeyboardSettings.EXTRA_SYMBOLS, false)
+        if (value == extraSymbols) return
+        extraSymbols = value
         root?.keyboard?.layoutModel = layoutFor(page)
     }
 
@@ -421,7 +439,7 @@ class KeytnosIme : InputMethodService(), KeyboardHost, KeyboardView.Listener {
     }
 
     override fun haptic() {
-        root?.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        feedback.keyHeld()  // по настройке «Виброотклик клавиш», как режим курсора
     }
 
     override fun openApp(screen: String?) {

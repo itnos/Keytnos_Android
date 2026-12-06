@@ -165,7 +165,7 @@ class VoiceController(private val host: KeyboardHost) : VoiceFeature, VoiceModel
         if (phase != Phase.IDLE) return
         if (!NativeVoice.isAvailable) return showMessage("Голосовой ввод не собран: нет библиотеки tinyasr")
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            return showMessage("Разрешите микрофон в приложении Keytnos, раздел «Голос»")
+            return showMessage("Разрешите микрофон в приложении Keytnos, раздел «Жесты и голос»")
         }
         begin()
     }

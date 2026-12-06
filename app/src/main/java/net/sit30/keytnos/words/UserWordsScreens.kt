@@ -28,7 +28,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,7 +57,8 @@ import java.util.Locale
 /*
  * Личная база в приложении, два экрана (UserWordsView.swift на iOS):
  * - «Мои слова» - что человек добавил сам (названия, термины, фразы, email): подставляются первыми, их можно изменить;
- * - «Персонализация» - что клавиатура собрала сама из набранного, выключатели обучения и нецензурных слов.
+ * - «Выученные слова» - что клавиатура собрала сама из набранного (выключатели обучения и нецензурных слов -
+ *   в разделе «Персонализация», app/SettingsScreens.kt).
  * Клавиатура и приложение - один процесс и одна база (UserWordsStore): списки показывают её сразу.
  */
 
@@ -194,9 +194,9 @@ private fun entryError(text: String, rows: List<WordRow>, editing: WordRow?): St
     return if (taken) "«$text» уже в моих словах." else null
 }
 
-/** «Персонализация»: что клавиатура собрала сама, по языкам; выключатель обучения, удалить, очистить. */
+/** «Выученные слова»: что клавиатура собрала сама, по языкам; удалить, очистить. */
 @Composable
-fun PersonalizationScreen() {
+fun LearnedWordsScreen() {
     val context = LocalContext.current
     remember { UserWordsStore.init(context) }
     val version by UserWordsStore.version.collectAsState()
@@ -207,20 +207,10 @@ fun PersonalizationScreen() {
     val rows = remember(version, language) { learnedRows(language) }
     val shown = filtered(rows, query)
     val learning = remember(version) { UserWordsStore.learning }
-    val profanity = remember(version) { UserWordsStore.profanity }
 
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Учиться на моих словах", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = learning, onCheckedChange = { UserWordsStore.learning = it })
-            }
             Note(status(learning))
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Нецензурные слова", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(checked = profanity, onCheckedChange = { UserWordsStore.profanity = it })
-            }
-            Note("Мат и грубые слова подсказываются и распознаются свайпом, как обычные. Выключите, если они не нужны.")
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                 listOf("ru" to "Русский", "en" to "English").forEachIndexed { i, (code, title) ->
                     SegmentedButton(
@@ -243,7 +233,7 @@ fun PersonalizationScreen() {
             )
             if (rows.isNotEmpty()) {
                 OutlinedButton(onClick = { confirmClear = true }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    Text("Очистить персонализацию", color = MaterialTheme.colorScheme.error)
+                    Text("Очистить выученные слова", color = MaterialTheme.colorScheme.error)
                 }
                 Note("Удаляет слова этого языка, собранные клавиатурой. «Мои слова» остаются.")
             }
@@ -359,7 +349,7 @@ private fun ownRows(): List<WordRow> {
     }.sortedWith { a, b -> collator.compare(a.surface, b.surface) }
 }
 
-/** Персонализация языка: частые первыми. */
+/** Выученные слова языка: частые первыми. */
 private fun learnedRows(language: String): List<WordRow> {
     val now = UserWords.now()
     return UserWordsStore.words(language).filter { !it.value.isOwn && it.value.count > 0 }

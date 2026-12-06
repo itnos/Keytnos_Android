@@ -52,7 +52,11 @@ class BackupModel(context: Context) {
         return UserDataBackup(
             app = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
             ownWords = own, learnedWords = learned, emoji = emoji,
-            settings = UserDataBackup.Settings(UserWordsStore.learning, UserWordsStore.profanity, KeyboardSettings.numberRow(app)),
+            settings = UserDataBackup.Settings(
+                UserWordsStore.learning, UserWordsStore.profanity, KeyboardSettings.numberRow(app), KeyboardSettings.extraSymbols(app),
+                KeyboardSettings.sound(app), KeyboardSettings.haptics(app),
+                Math.round(KeyboardSettings.hapticStrength(app) * 100.0) / 100.0,
+            ),
         )
     }
 
@@ -107,6 +111,10 @@ class BackupModel(context: Context) {
             UserWordsStore.learning = settings.learning
             settings.profanity?.let { UserWordsStore.profanity = it }
             settings.numberRow?.let { KeyboardSettings.setNumberRow(app, it) }
+            settings.extraSymbols?.let { KeyboardSettings.setExtraSymbols(app, it) }
+            settings.sound?.let { KeyboardSettings.setSound(app, it) }
+            settings.haptics?.let { KeyboardSettings.setHaptics(app, it) }
+            settings.hapticStrength?.let { KeyboardSettings.setHapticStrength(app, it.toFloat()) }
             done.add("Настройки: " + settingsText(settings))
         }
         return done
@@ -145,6 +153,10 @@ class BackupModel(context: Context) {
             var text = if (settings.learning) "обучение включено" else "обучение выключено"
             settings.profanity?.let { text += if (it) ", нецензурные слова включены" else ", нецензурные слова выключены" }
             settings.numberRow?.let { text += if (it) ", ряд цифр включён" else ", ряд цифр выключен" }
+            settings.extraSymbols?.let { text += if (it) ", знаки над буквами включены" else ", знаки над буквами выключены" }
+            settings.sound?.let { text += if (it) ", звуки включены" else ", звуки выключены" }
+            settings.haptics?.let { text += if (it) ", виброотклик включён" else ", виброотклик выключен" }
+            settings.hapticStrength?.let { text += ", сила виброотклика ${Math.round(it * 100)}%" }
             return text
         }
 

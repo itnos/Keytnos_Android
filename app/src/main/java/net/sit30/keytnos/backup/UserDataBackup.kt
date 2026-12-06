@@ -40,10 +40,19 @@ class UserDataBackup(
     class Emoji(val emoji: String, val count: Double, val time: Double)
 
     /**
-     * learning - «Учиться на моих словах», profanity - «Нецензурные слова», numberRow - «Ряд цифр над буквами»
-     * (null - в файле нет, его выгрузила старая сборка).
+     * learning - «Учиться на моих словах», profanity - «Нецензурные слова», numberRow - «Ряд цифр над буквами»,
+     * extraSymbols - «Дополнительные символы», sound - «Звуки», haptics - «Виброотклик клавиш», hapticStrength -
+     * «Сила виброотклика», 0..1 (null - в файле нет, его выгрузила старая сборка).
      */
-    class Settings(val learning: Boolean, val profanity: Boolean? = null, val numberRow: Boolean? = null)
+    class Settings(
+        val learning: Boolean,
+        val profanity: Boolean? = null,
+        val numberRow: Boolean? = null,
+        val extraSymbols: Boolean? = null,
+        val sound: Boolean? = null,
+        val haptics: Boolean? = null,
+        val hapticStrength: Double? = null,
+    )
 
     /** Файл не читается: текст для человека. */
     class ReadError(message: String) : Exception(message)
@@ -62,9 +71,14 @@ class UserDataBackup(
         learnedWords?.let { root.put("learnedWords", wordsArray(it)) }
         ownWords?.let { root.put("ownWords", wordsArray(it)) }
         settings?.let { s ->
-            val json = JSONObject().put("learning", s.learning)
+            val json = JSONObject()
+            s.extraSymbols?.let { json.put("extraSymbols", it) }
+            s.haptics?.let { json.put("haptics", it) }
+            s.hapticStrength?.let { json.put("hapticStrength", Math.round(it * 100) / 100.0) }
+            json.put("learning", s.learning)
             s.numberRow?.let { json.put("numberRow", it) }
             s.profanity?.let { json.put("profanity", it) }
+            s.sound?.let { json.put("sound", it) }
             root.put("settings", json)
         }
         root.put("version", VERSION)
@@ -126,11 +140,16 @@ class UserDataBackup(
                 }
             }
             val settings = root.optJSONObject("settings")?.let { s ->
-                if (!s.has("learning") && !s.has("profanity") && !s.has("numberRow")) null
+                val keys = listOf("learning", "profanity", "numberRow", "extraSymbols", "sound", "haptics", "hapticStrength")
+                if (keys.none { s.has(it) }) null
                 else Settings(
                     s.optBoolean("learning", true),
                     if (s.has("profanity")) s.optBoolean("profanity", true) else null,
                     if (s.has("numberRow")) s.optBoolean("numberRow", false) else null,
+                    if (s.has("extraSymbols")) s.optBoolean("extraSymbols", false) else null,
+                    if (s.has("sound")) s.optBoolean("sound", false) else null,
+                    if (s.has("haptics")) s.optBoolean("haptics", true) else null,
+                    s.optDouble("hapticStrength", Double.NaN).takeIf { it.isFinite() }?.coerceIn(0.0, 1.0),
                 )
             }
             return UserDataBackup(created, root.optString("app").ifEmpty { null }, own, learned, emoji, settings)
