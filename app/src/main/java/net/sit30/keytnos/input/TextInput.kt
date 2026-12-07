@@ -57,7 +57,6 @@ class TextInput(private val editor: TextEditor) {
     /** Последнее слово свайпа, которое ещё можно заменить вариантом или стереть целиком. */
     private class SwipedWord(
         var text: String,
-        val leadingSpace: Boolean,
         val capitalized: Boolean,
         val allCaps: Boolean,
         /** Заглавная из-за начала предложения (Shift включила клавиатура). */
@@ -460,10 +459,9 @@ class TextInput(private val editor: TextEditor) {
             KeyAction.Backspace -> {
                 val word = swiped
                 if (word != null && context().endsWith(word.text)) {
-                    // первое «стереть» после свайпа убирает слово целиком вместе с нашим пробелом; такое не учится
-                    var count = word.text.length
-                    if (word.leadingSpace && context().dropLast(count).endsWith(" ")) count += 1
-                    editor.deleteBefore(count)
+                    // первое «стереть» после свайпа убирает слово целиком, такое не учится. Пробел перед словом
+                    // остаётся: слово, набранное заново нажатиями, не прилипнет к прежнему
+                    editor.deleteBefore(word.text.length)
                     clearSwipe(learn = false)
                 } else {
                     editor.deleteBackward()
@@ -505,7 +503,7 @@ class TextInput(private val editor: TextEditor) {
         val capitalized = shift == ShiftState.ON
         val text = cased(best, capitalized, allCaps)
         editor.insert((if (needsSpace) " " else "") + text)
-        swiped = SwipedWord(text, needsSpace, capitalized, allCaps, capitalized && shiftIsAuto, options)
+        swiped = SwipedWord(text, capitalized, allCaps, capitalized && shiftIsAuto, options)
         if (shift == ShiftState.ON) {
             shift = ShiftState.OFF
             shiftIsAuto = false
